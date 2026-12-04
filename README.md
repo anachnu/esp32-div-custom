@@ -1,0 +1,89 @@
+# ESP32-DIV Custom V2
+
+Custom firmware for the **ESP32-DIV V2** handheld multi-band wireless toolkit
+(ESP32-S3 + 2.8" TFT + 3× NRF24L01 + CC1101 shield), based on
+[cifertech/ESP32-DIV](https://github.com/cifertech/ESP32-DIV) **v1.7.2** (MIT).
+
+*Original documentation: [README-UPSTREAM.md](README-UPSTREAM.md)*
+
+## Features added on top of v1.7.2
+
+| Feature | Menu path | What it does |
+|---------|-----------|--------------|
+| **AirTag Radar** | Bluetooth → p2 | Marauder-style proximity radar for Apple FindMy advertisements. Rolling-raster sweep, three RSSI range rings (−55/−72/−88 dBm), orange selection ring per tag, distance estimate `d ≈ 10^((−59 − rssi)/20)` m. |
+| **SubGHz Spectrum** | Sub-GHz | CC1101 roll-raster waterfall across the three CC1101 bands (300–348 / 387–464 / 779–928 MHz), thermal colormap, auto peak readout `PK <dbm> <MHz>`. Hardware **LEFT/RIGHT switches bands**. |
+| **RF Scope (OOK)** | Sub-GHz | Live RSSI envelope oscilloscope with dBm gridlines, auto noise-floor, burst counter and modulation fingerprint (OOK / FSK? / NOISE). **Freq−/Freq+** cycles RF presets. |
+| **NRF24 Multi** | Sub-GHz | Three NRF24L01 modules scanning the 2.4 GHz band **in parallel** by carrier-detect (RPD register), one third of the band per module. Per-module RX/TX-only probe at startup. |
+| **Battery gauge fix** | status bar | Stock v1.7.2 reads `BATTERY_ADC_PIN -1` on V2 → indicator is hard-wired to 0%. This build reads GPIO2 (100k/100k divider from VBAT, per the v2 Main Schematic). |
+
+**Menu locations (v1.7.2-style UI):**
+
+```
+Bluetooth      → page 2 → "AirTag Radar"
+Sub-GHz        → "SubGHz Spectrum" / "RF Scope (OOK)" / "NRF24 Multi"
+```
+
+**Known upstream bug (unfixed here):** the stock "Skimmer Detect" item reboots
+this hardware — it was not part of this fork's changes and has been left alone.
+
+## Build
+
+Toolchain that reproduces this build (Arduino-ESP32 **core 2.x**, not 3.x — the
+upstream source targets the 2.x LEDC/NimBLE-APIs):
+
+```bash
+arduino-cli core install esp32:esp32@2.0.17
+arduino-cli lib install NimBLE-Arduino@1.4.3 arduinoFFT@1.6.2 \
+  XPT2046_Touchscreen PCF8574 RC-Switch RF24 "Adafruit PN532"
+# TFT_eSPI: copy `Libraries/User_Setup v2.h` over `TFT_eSPI/User_Setup.h`
+# SmartRC-CC1101: `ELECHOUSE_CC1101_SRC_JT_DRV.cpp` renamed *.bak (duplicate symbols)
+
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=app3M_fat9M_16MB" ESP32-DIV
+```
+
+### Source changes vs upstream (needed on any fresh core)
+
+* `config.h` — `#include <FS.h>` + `using fs::FS;` **before** `<WebServer.h>`
+  (TFT_eSPI's smooth-font path defines `FS_NO_GLOBALS`, hiding the global alias).
+* `config.h` — namespace declarations for the three new Sub-GHz tools.
+* `wifi.cpp` — `ieee80211_raw_frame_sanity_check` marked `__attribute__((weak))`.
+* `shared.h` — `BATTERY_ADC_PIN = 2` for `BOARD_ESP32_DIV_V2`.
+* `bluetooth.cpp` — `namespace AirTagRadar` appended (same NimBLE scan filter as
+  the upstream AirTag Sniffer: Apple mfr `0x004C` type `0x12`, or continuity
+  `0x07` prefix `0x05`).
+* `subghz.cpp` — `namespace SubGHzSpectrum`, `namespace RfScope`,
+  `namespace Nrf24Multi` appended. Each subghz namespace owns its own private
+  `runUI()`/frequency list — reference them as `replayat::runUI()`,
+  `replayat::freqCount()`, `replayat::subghz_frequency_list`.
+* Menu items live in `ESP32-DIV.ino` (`bluetooth_page1_items` with its parallel
+  icons array and **both** dispatch sites, `subghz_submenu_items` with both
+  dispatch sites, item-count constants updated accordingly).
+
+## Flash (already-built binary)
+
+`bin/ESP32-DIV.ino.bin` — app image only. The stock bootloader/partitions/NVS
+are untouched; flash the application at its partition offset:
+
+```bash
+esptool --chip esp32s3 --port <PORT> --baud 460800 write_flash 0x10000 bin/ESP32-DIV.ino.bin
+```
+
+Or update over-the-air from the device itself: copy `bin/ESP32-DIV.ino.bin` to
+the SD card as `firmware.bin` → **Tools → Update Firmware**.
+
+## Hardware
+
+Same as stock ESP32-DIV v2 — no wiring changes required. Radio shield pin map
+(from `Schematic/v2/Shield-Schematic.jpg`):
+
+| Radio | CE | CSN | SCK | MOSI | MISO | Other |
+|-------|----|-----|-----|------|------|-------|
+| NRF24 #1 | 15 | 4 | 12 | 11 | 13 | — |
+| NRF24 #2 | 47 | 48 | 12 | 11 | 13 | — |
+| NRF24 #3 | 14 | 21 | 12 | 11 | 13 | — |
+| CC1101 | — | 5 | 12 | 11 | 13 | GDO0=6, GDO2=3 |
+| Battery sense | — | — | — | — | — | GPIO2 (÷2 divider) |
+
+## License
+
+MIT (upstream CiferTech) — see [LICENSE](LICENSE).
