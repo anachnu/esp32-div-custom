@@ -4370,16 +4370,24 @@ static void doSweep() {
   const Band& b = s_bands[s_bandIdx];
   const int plotY = GRAPH_TOP + 12 + s_epoch;
   if (plotY >= subghzContentBottom()) return;
-  for (int x = 0; x < COLS; x += 2) {
-    const float f = b.start + (b.end - b.start) * (x / 2) / (COLS / 2);
+  // 80 samples × 3 px per column. CC1101 needs setSidle before any frequency
+  // write — reconfiguring while in RX keeps MISO (GDO1) high and the driver's
+  // "wait for idle" loop hangs the whole UI (the freeze).
+  for (int x = 0; x < COLS; x += 3) {
+    const float f = b.start + (b.end - b.start) * (x / 3) / (COLS / 3);
+    ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.setMHZ(f);
+    delayMicroseconds(SETTLE_US);
+    ELECHOUSE_cc1101.SetRx();
     delayMicroseconds(SETTLE_US);
     const int8_t r = (int8_t)ELECHOUSE_cc1101.getRssi();
     s_sweep[x] = r;
     s_sweep[x + 1] = r;
+    s_sweep[x + 2] = r;
     const uint16_t color = palColor(dbmToPal(r));
-    tft.drawPixel(x, plotY, color);
-    tft.drawPixel(x + 1, plotY, color);
+    for (int k = 0; k < 3; k++) {
+      tft.drawPixel(x + k, plotY, color);
+    }
   }
 }
 
@@ -4635,7 +4643,10 @@ static void handleButtons() {
   if (l || r) {
     const uint16_t n = replayat::freqCount();
     s_freqIdx = (s_freqIdx + (l ? (int)n - 1 : 1)) % n;
+    // idle → set frequency → back to RX (reconfig in RX hangs the driver)
+    ELECHOUSE_cc1101.setSidle();
     ELECHOUSE_cc1101.setMHZ(currentMHz());
+    ELECHOUSE_cc1101.SetRx();
     s_headerDrawn = false;
     s_epoch = 0;
     s_prevY = -1;
@@ -4666,8 +4677,8 @@ void RfScope::Setup() {
   ELECHOUSE_cc1101.setSpiPin(CC1101_SCK, CC1101_MISO, CC1101_MOSI, CC1101_CS);
   ELECHOUSE_cc1101.setGDO(CC1101_GDO0, CC1101_GDO2);
   ELECHOUSE_cc1101.Init();
-  ELECHOUSE_cc1101.SetRx();
   ELECHOUSE_cc1101.setMHZ(RfScope::currentMHz());
+  ELECHOUSE_cc1101.SetRx();
 
   RfScope::s_freqIdx = 0;
   RfScope::s_epoch = 0;
