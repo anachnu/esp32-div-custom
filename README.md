@@ -14,14 +14,25 @@ Custom firmware for the **ESP32-DIV V2** handheld multi-band wireless toolkit
 | **SubGHz Spectrum** | Sub-GHz | CC1101 roll-raster waterfall across the three CC1101 bands (300–348 / 387–464 / 779–928 MHz), thermal colormap, auto peak readout `PK <dbm> <MHz>`. Hardware **LEFT/RIGHT switches bands**. |
 | **RF Scope (OOK)** | Sub-GHz | Live RSSI envelope oscilloscope with dBm gridlines, auto noise-floor, burst counter and modulation fingerprint (OOK / FSK? / NOISE). **Freq−/Freq+** cycles RF presets. |
 | **NRF24 Multi** | Sub-GHz | Three NRF24L01 modules scanning the 2.4 GHz band **in parallel** by carrier-detect (RPD register), one third of the band per module. Per-module RX/TX-only probe at startup. |
+| **Bug Hunter** | Sub-GHz | RF carrier locator for continuous emitters (classic 315/433/868 MHz "spy bugs"): RSSI **seismograph strip**, radar rings with blip by carrier strength, **trend arrows** (▲ approaching / ▼ leaving), on-target timer, and an **Auto** mode that cycles all RF presets until a carrier locks. Controls: **Freq−/Freq+** presets, **Reset** re-baselines the noise floor. |
 | **Battery gauge fix** | status bar | Stock v1.7.2 reads `BATTERY_ADC_PIN -1` on V2 → indicator is hard-wired to 0%. This build reads GPIO2 (100k/100k divider from VBAT, per the v2 Main Schematic). |
 
 **Menu locations (v1.7.2-style UI):**
 
 ```
 Bluetooth      → page 2 → "AirTag Radar"
-Sub-GHz        → "SubGHz Spectrum" / "RF Scope (OOK)" / "NRF24 Multi"
+Sub-GHz        → "SubGHz Spectrum" / "RF Scope (OOK)" / "NRF24 Multi" / "Bug Hunter"
 ```
+
+**Fixes included (vs upstream v1.7.2):**
+
+* **CC1101 reconfiguration freeze** — every ELECHOUSE SPI operation starts with an
+  unguarded `while(digitalRead(MISO));`. Re-tuning the radio while it is in RX
+  leaves GDO1 high and the wait loop spins forever → the whole UI freezes.
+  This build wraps all driver waits with a ~1 ms escape + 1/s console log
+  (`[CC1101] MISO HIGH wait timeout`) and always does
+  `setSidle() → setMHZ() → SetRx()` on frequency changes (the pattern the
+  upstream Jamming Detector uses). The feature can no longer hang by design.
 
 **Known upstream bug (unfixed here):** the stock "Skimmer Detect" item reboots
 this hardware — it was not part of this fork's changes and has been left alone.
