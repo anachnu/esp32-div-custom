@@ -4439,6 +4439,7 @@ static void teardown() {
 }  // namespace SubGHzSpectrum
 
 void SubGHzSpectrum::Setup() {
+  Serial.println("[SPEC] setup enter");
   pauseBackgroundRadioTasks();
   setTouchButtonInputEnabled(true);
   reclaimSharedSpiBus();
@@ -4470,6 +4471,7 @@ void SubGHzSpectrum::Setup() {
   SubGHzSpectrum::drawChrome();
   setupTouchscreen();
   SubGHzSpectrum::setNavLabels();
+  Serial.println("[SPEC] setup complete, radio ready");
 }
 
 void SubGHzSpectrum::Loop() {
