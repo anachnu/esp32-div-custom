@@ -1238,123 +1238,46 @@ void loading(int frameDelay, uint16_t color, int16_t x, int16_t y, int repeats, 
   }
 }
 
+#include "sentinel_ship.h"
+
 void displayLogo(uint16_t color, int displayTime) {
   const unsigned long t0 = millis();
-  const unsigned long animMs = 1600;
   const unsigned long holdMs = (displayTime > 300) ? 900 : 300;
 
-  // ── PirateBay-style: black galleon silhouette on parchment ──
-  auto drawScene = [&](int stage) {         // stage 0..4 progressive build
-    tft.fillScreen(0xFEF6);                 // parchment white
-    // sea band with wave curls
-    tft.fillRect(0, 232, 240, 22, TFT_BLACK);
-    for (int x = 0; x < 240; x += 16) {
-      tft.fillCircle(x + 8, 232, 5, 0xFEF6);
-      tft.fillCircle(x + 8, 232, 2, TFT_BLACK);
-    }
-    tft.fillCircle(216, 246, 8, TFT_BLACK); // curl at right
-    tft.fillCircle(216, 246, 3, 0xFEF6);
+  tft.fillScreen(0xFEF6);
 
-    if (stage >= 1) {
-      // hull: broad crescent
-      tft.fillTriangle(36, 214, 204, 214, 188, 236, TFT_BLACK);
-      tft.fillTriangle(36, 214, 188, 236, 60, 236, TFT_BLACK);
-      tft.fillRect(44, 200, 152, 18, TFT_BLACK);
-      tft.fillTriangle(30, 206, 44, 200, 44, 214, TFT_BLACK);
-      tft.fillTriangle(196, 206, 204, 214, 196, 214, TFT_BLACK);
-      // gunports
-      for (int gx = 60; gx <= 180; gx += 24) {
-        tft.fillRect(gx, 206, 6, 6, 0xFEF6);
-      }
-      // bowsprit
-      tft.drawFastHLine(28, 196, 26, TFT_BLACK);
-      tft.drawFastHLine(28, 197, 26, TFT_BLACK);
-    }
-    if (stage >= 2) {
-      // masts
-      tft.fillRect(74, 70, 4, 132, TFT_BLACK);
-      tft.fillRect(118, 52, 4, 150, TFT_BLACK);
-      tft.fillRect(160, 66, 4, 136, TFT_BLACK);
-      // three billowing sails (two triangles each for curve feel)
-      tft.fillTriangle(78, 78, 44, 132, 78, 176, TFT_BLACK);
-      tft.fillTriangle(78, 78, 78, 160, 52, 132, TFT_BLACK);
-      tft.fillTriangle(162, 82, 196, 128, 162, 172, TFT_BLACK);
-      tft.fillTriangle(162, 82, 162, 162, 190, 130, TFT_BLACK);
-      // tattered bottom cuts
-      tft.fillTriangle(52, 168, 64, 168, 58, 176, 0xFEF6);
-      tft.fillTriangle(186, 148, 196, 148, 192, 156, 0xFEF6);
-      // fore sail
-      tft.fillTriangle(122, 60, 122, 150, 96, 140, TFT_BLACK);
-      // mainmast sail (the big one) — drawn black with skull later
-      tft.fillTriangle(122, 56, 172, 130, 122, 196, TFT_BLACK);
-      tft.fillTriangle(122, 56, 122, 196, 100, 128, TFT_BLACK);
-    }
-    if (stage >= 3) {
-      // Jolly Roger on the mainsail — white skull + crossbones (no cassette)
-      // crossbones: two crossed bones with round ends
-      for (int t = 0; t <= 13; t++) {
-        tft.fillCircle(106 + 2 * t, 128 + t, 2, 0xFEF6);
-        tft.fillCircle(138 - 2 * t, 128 + t, 2, 0xFEF6);
-      }
-      tft.fillCircle(106, 128, 4, 0xFEF6);
-      tft.fillCircle(138, 128, 4, 0xFEF6);
-      tft.fillCircle(106, 142, 4, 0xFEF6);
-      tft.fillCircle(138, 142, 4, 0xFEF6);
-      // skull: cranium + jaw
-      tft.fillCircle(122, 110, 13, 0xFEF6);
-      tft.fillRect(112, 118, 21, 11, 0xFEF6);
-      tft.fillRoundRect(110, 116, 25, 15, 3, 0xFEF6);
-      // eye sockets + nose
-      tft.fillCircle(116, 109, 4, TFT_BLACK);
-      tft.fillCircle(128, 109, 4, TFT_BLACK);
-      tft.fillTriangle(122, 113, 118, 118, 126, 118, TFT_BLACK);
-      // teeth gaps
-      for (int g = 114; g <= 128; g += 4) {
-        tft.drawFastVLine(g, 122, 6, TFT_BLACK);
-      }
-      // Sentinel mark: keyhole in the forehead
-      tft.fillCircle(122, 100, 2, TFT_BLACK);
-      tft.fillTriangle(120, 101, 124, 101, 122, 105, TFT_BLACK);
-    }
-    if (stage >= 4) {
-      // flags at mast tips
-      tft.fillTriangle(118, 52, 96, 58, 118, 64, TFT_BLACK);
-      tft.fillTriangle(74, 70, 52, 76, 74, 82, TFT_BLACK);
-      tft.fillTriangle(164, 66, 186, 72, 164, 78, TFT_BLACK);
-      tft.fillTriangle(118, 52, 140, 58, 118, 64, TFT_BLACK);
-    }
-    if (stage >= 5) {
-      // title
-      tft.setTextSize(3);
-      tft.setTextColor(TFT_BLACK);
-      tft.setCursor(6, 276);
-      tft.print("SENTINEL");
-      tft.setTextSize(1);
-      tft.setTextColor(0x4208, 0xFEF6);
-      tft.setCursor(38, 300);
-      tft.print("the silent fleet");
-    }
-  };
-
-  int stage = 0;
-  while (stage <= 5 && millis() - t0 < animMs) {
-    drawScene(stage);
-    stage++;
-    delay(160);
+  // staged reveal: ship "inks" onto the page, strip by strip
+  const int strips = 12;
+  const int stripH = SHIP_H / strips;
+  for (int s = 0; s < strips; s++) {
+    tft.pushImage(0, 12 + s * stripH, SHIP_W, stripH,
+                  sentinel_ship + (uint32_t)s * stripH * SHIP_W);
+    delay(130);
   }
 
-  // flag flap + gentle bob on hold
-  const unsigned long endHold = t0 + animMs + holdMs;
-  int flap = 0;
-  while (millis() < endHold) {
-    flap++;
-    const int skew = (flap % 10 < 5) ? 2 : -2;
-    tft.fillRect(96, 50, 52, 16, 0xFEF6);
-    tft.fillTriangle(118, 52, 96 + skew, 58, 118, 64, TFT_BLACK);
-    tft.fillTriangle(74, 70, 52 - skew, 76, 74, 82, TFT_BLACK);
-    tft.fillTriangle(164, 66, 186 - skew, 72, 164, 78, TFT_BLACK);
-    tft.fillTriangle(118, 52, 140 - skew, 58, 118, 64, TFT_BLACK);
-    delay(140);
+  // Jolly Roger blink: keyhole glints gold three times
+  const int keyY = 12 + 88;   // bitmap keyhole y + splash offset
+  for (int i = 0; i < 3; i++) {
+    tft.fillRect(117, keyY, 7, 9, 0xFEF6);
+    delay(120);
+    tft.fillRect(117, keyY, 7, 9, TFT_BLACK);
+    delay(120);
+  }
+  (void)t0;
+
+  // title below the ship
+  tft.setTextSize(3);
+  tft.setTextColor(TFT_BLACK, 0xFEF6);
+  tft.setCursor(6, 262);
+  tft.print("SENTINEL");
+  tft.setTextSize(1);
+  tft.setTextColor(0x4208, 0xFEF6);
+  tft.setCursor(38, 292);
+  tft.print("the silent fleet");
+
+  const unsigned long holdEnd = t0 + 3400 + holdMs;
+  while (millis() < holdEnd) {
+    delay(40);
   }
 
   Serial.println("==================================");
