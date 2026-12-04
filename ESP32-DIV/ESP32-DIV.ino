@@ -4592,16 +4592,14 @@ void handleAboutPage() {
   tft.setTextSize(1);
 
   tft.setTextFont(2);
-  tft.setTextColor(UI_ICON, UI_BG);
+  tft.setTextColor(0xFDA0, UI_BG);                     // treasure gold
   tft.setCursor(16, 40);
-  tftPrintObf(OBF_PN, sizeof(OBF_PN));
+  tft.print("SENTINEL");
 
   tft.setTextFont(1);
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
   tft.setCursor(16, 60);
-  tft.print("by ");
-  tftPrintObf(OBF_DN, sizeof(OBF_DN));
-  tft.print(" - ");
+  tft.print("based on ESP32-DIV by CiferTech - ");
   tft.print(ESP32DIV_VERSION);
 
   tft.drawFastHLine(12, 78, 216, UI_LINE);
@@ -4621,26 +4619,19 @@ void handleAboutPage() {
 
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
   tft.setCursor(xLabel, y);
-  tft.print("Mail");
+  tft.print("Fork");
   tft.setTextColor(UI_TEXT, UI_BG);
   tft.setCursor(xValue, y);
-  tftPrintObf(OBF_EM, sizeof(OBF_EM));
+  tft.print("anachnu/esp32-div");
   y += step;
 
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
   tft.setCursor(xLabel, y);
-  tft.print("GitHub");
+  tft.print("License");
   tft.setTextColor(UI_TEXT, UI_BG);
   tft.setCursor(xValue, y);
-  tftPrintObf(OBF_GH, sizeof(OBF_GH));
+  tft.print("MIT - upstream CiferTech");
   y += step;
-
-  tft.setTextColor(UI_DIM_TEXT, UI_BG);
-  tft.setCursor(xLabel, y);
-  tft.print("Web");
-  tft.setTextColor(UI_TEXT, UI_BG);
-  tft.setCursor(xValue, y);
-  tftPrintObf(OBF_WB, sizeof(OBF_WB));
 
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
   tft.setCursor(16, 300);

@@ -4485,7 +4485,9 @@ void SubGHzSpectrum::Loop() {
   replayat::runUI();
 
   if (SubGHzSpectrum::s_running) {
+    Serial.println("[SPEC] frame");
     SubGHzSpectrum::doSweep();
+    Serial.println("[SPEC] frame done");
     SubGHzSpectrum::s_epoch++;
     if (SubGHzSpectrum::s_epoch >= subghzContentBottom() - GRAPH_TOP - 14) {
       SubGHzSpectrum::s_epoch = 0;
