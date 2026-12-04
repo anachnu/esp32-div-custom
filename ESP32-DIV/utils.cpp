@@ -1246,21 +1246,27 @@ void displayLogo(uint16_t color, int displayTime) {
 
   tft.fillScreen(0xFEF6);
 
+  const int x0 = (240 - SHIP_W) / 2;      // 2
+  const int y0 = 8;
+
   // staged reveal: ship "inks" onto the page, strip by strip
   const int strips = 12;
-  const int stripH = SHIP_H / strips;
+  const int stripH = (SHIP_H + strips - 1) / strips;   // 21
   for (int s = 0; s < strips; s++) {
-    tft.pushImage(0, 12 + s * stripH, SHIP_W, stripH,
+    const int h = min(stripH, SHIP_H - s * stripH);
+    if (h <= 0) break;
+    tft.pushImage(x0, y0 + s * stripH, SHIP_W, h,
                   sentinel_ship + (uint32_t)s * stripH * SHIP_W);
     delay(130);
   }
 
   // Jolly Roger blink: keyhole glints gold three times
-  const int keyY = 12 + 88;   // bitmap keyhole y + splash offset
+  const int keyX = x0 + 115;              // keyhole in the bitmap
+  const int keyY = y0 + 119;
   for (int i = 0; i < 3; i++) {
-    tft.fillRect(117, keyY, 7, 9, 0xFEF6);
+    tft.fillRect(keyX, keyY, 7, 10, 0xFEF6);
     delay(120);
-    tft.fillRect(117, keyY, 7, 9, TFT_BLACK);
+    tft.fillRect(keyX, keyY, 7, 10, TFT_BLACK);
     delay(120);
   }
   (void)t0;
@@ -1268,11 +1274,11 @@ void displayLogo(uint16_t color, int displayTime) {
   // title below the ship
   tft.setTextSize(3);
   tft.setTextColor(TFT_BLACK, 0xFEF6);
-  tft.setCursor(6, 262);
+  tft.setCursor(6, 266);
   tft.print("SENTINEL");
   tft.setTextSize(1);
   tft.setTextColor(0x4208, 0xFEF6);
-  tft.setCursor(38, 292);
+  tft.setCursor(38, 294);
   tft.print("the silent fleet");
 
   const unsigned long holdEnd = t0 + 3400 + holdMs;
