@@ -4975,3 +4975,310 @@ void Nrf24Multi::Loop() {
 void Nrf24Multi::exit() {
   Nrf24Multi::teardown();
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BugHunter — RF carrier locator with Marauder-style proximity radar.
+// Tracks continuous sub-GHz emitters (classic 315/433/868 MHz bugs): RSSI
+// seismograph + radar rings + trend indicator + auto-scan preset cycler.
+// ═══════════════════════════════════════════════════════════════════════════
+
+namespace BugHunter {
+
+static constexpr int COLS = 240;
+static constexpr int STRIP_TOP = 58;
+static constexpr int STRIP_H = 56;      // seismograph strip height
+static constexpr int RADAR_CY = STRIP_TOP + STRIP_H + 96;  // radar center y
+static constexpr int RADAR_R = 66;
+static constexpr unsigned long BTN_DEBOUNCE_MS = 200;
+static constexpr unsigned long MODE_SCAN_DWELL_MS = 800;
+static constexpr unsigned long TREND_WINDOW_MS = 1000;
+
+static int s_freqIdx = 0;
+static int s_epoch = 0;
+static int s_prevY = -1;
+static bool s_headerDrawn = false;
+static unsigned long s_lastBtnMs = 0;
+static bool s_autoScan = false;
+static unsigned long s_modeChangeMs = 0;
+
+// Adaptive floor + carrier tracking
+static int s_floor = -100;
+static bool s_hot = false;
+static int8_t s_peak = -128;
+static uint32_t s_hotStartMs = 0;
+static uint32_t s_hotTotalMs = 0;
+static float s_meanNow = -100;
+static float s_meanPrev = -100;
+
+static char s_cacheStat[44] = {0};
+static char s_cacheFreq[12] = {0};
+
+static void setNavLabels() {
+  if (!featureHasTouchNavBar()) return;
+  setTouchNavLabels("Freq-",
+                    "Reset",
+                    "Exit",
+                    "Freq+",
+                    s_autoScan ? "Manual" : "Auto");
+  redrawTouchButtonBar();
+}
+
+static float currentMHz() {
+  const uint16_t n = replayat::freqCount();
+  return replayat::subghz_frequency_list[s_freqIdx % n] / 1000000.0f;
+}
+
+// Rolling seismograph: pixel at (x, strip) colored by signal level.
+static void drawSeismo(int x, int8_t dbm) {
+  const int y = STRIP_TOP + STRIP_H - 1 - (((int)dbm + 100) * (STRIP_H - 2)) / 62;
+  uint16_t color = s_hot ? ORANGE : GREEN;
+  if (x < 240) {
+    tft.drawLine(x == 0 ? 0 : x - 1, STRIP_TOP + STRIP_H - 1, x, y, color);
+  }
+}
+
+static void drawRadarBlip(int8_t dbm, bool present) {
+  const int radius = ((int)dbm + 100) * RADAR_R / 60;
+  const int r = (radius < 8) ? 8 : ((radius > RADAR_R - 2) ? RADAR_R - 2 : radius);
+  const int bx = RADAR_CY == 0 ? 0 : 120 + r / 3;  // steady blip to the right of center
+  const int by = RADAR_CY - r / 3;
+  if (present) {
+    tft.fillCircle(bx, by, 3, ORANGE);
+    tft.drawCircle(bx, by, 5, ORANGE);
+  } else {
+    tft.fillCircle(bx, by, 2, UI_DIM_TEXT);
+  }
+}
+
+static void drawChrome() {
+  drawStatusBar(readBatteryVoltage(), true);
+  subghzRedrawNavChrome();
+  tft.setTextSize(1);
+  tft.setTextColor(ORANGE, TFT_BLACK);
+  tft.setCursor(10, 24);
+  tft.print("BUG HUNTER");
+  char fb[12];
+  snprintf(fb, sizeof(fb), "%4.2f MHz", (double)currentMHz());
+  tft.setTextColor(WHITE, TFT_BLACK);
+  tft.setCursor(150, 24);
+  tft.print(fb);
+  tft.drawFastHLine(0, 36, 240, UI_LINE);
+  // Radar rings
+  for (int ring = 3; ring >= 1; ring--) {
+    tft.drawCircle(120, RADAR_CY, ring * (RADAR_R / 3), UI_LINE);
+  }
+  tft.drawCircle(120, RADAR_CY, 1, ORANGE);
+  tft.drawFastHLine(120 - RADAR_R, RADAR_CY, RADAR_R * 2, UI_LINE);
+  tft.drawFastVLine(120, RADAR_CY - RADAR_R, RADAR_R * 2, UI_LINE);
+}
+
+static void redrawFreq() {
+  char fb[12];
+  snprintf(fb, sizeof(fb), "%4.3f MHz", (double)currentMHz());
+  if (strcmp(s_cacheFreq, fb) != 0) {
+    tft.fillRect(140, 36, 100, 12, TFT_BLACK);
+    tft.setTextColor(WHITE, TFT_BLACK);
+    tft.setCursor(140, 40);
+    tft.print(fb);
+    strncpy(s_cacheFreq, fb, sizeof(s_cacheFreq) - 1);
+  }
+}
+
+static void updateStatLine(bool hot, int8_t dbm) {
+  char stat[44];
+  const uint32_t onTargetS = hot ? (millis() - s_hotStartMs) / 1000 : 0;
+  const char* trend = " ";
+  if (s_meanNow - s_meanPrev > 2.0f) trend = "^";
+  else if (s_meanNow - s_meanPrev < -2.0f) trend = "v";
+  snprintf(stat, sizeof(stat), "%s %s pk:%d on:%us %gMHz",
+           hot ? "CARRIER" : "noise", trend, (int)s_peak,
+           (unsigned)onTargetS, (double)currentMHz());
+  if (strncmp(s_cacheStat, stat, 10) != 0) {
+    const int y = subghzContentBottom() - 12;
+    tft.fillRect(0, y, 240, 12, TFT_BLACK);
+    tft.setTextColor(hot ? ORANGE : (uint16_t)GREEN, TFT_BLACK);
+    tft.setCursor(4, y);
+    tft.print(stat);
+    strncpy(s_cacheStat, stat, sizeof(s_cacheStat) - 1);
+  }
+}
+
+static void handleButtons() {
+  const unsigned long now = millis();
+  if (now - s_lastBtnMs < BTN_DEBOUNCE_MS) return;
+  const bool l = isPhysicalButtonPressed(BTN_LEFT);    // Freq-
+  const bool up = isPhysicalButtonPressed(BTN_UP);     // Freq+
+  const bool d = isPhysicalButtonPressed(BTN_DOWN);    // Reset
+  const bool r = isPhysicalButtonPressed(BTN_RIGHT);   // Auto toggle
+  if (l || up) {
+    const uint16_t n = replayat::freqCount();
+    s_freqIdx = (s_freqIdx + (up ? 1 : (int)n - 1)) % n;
+    ELECHOUSE_cc1101.setSidle();
+    ELECHOUSE_cc1101.setMHZ(currentMHz());
+    ELECHOUSE_cc1101.SetRx();
+    s_epoch = 0;
+    s_prevY = -1;
+    s_floor = -100;
+    s_hot = false;
+    s_hotStartMs = 0;
+    tft.fillRect(0, STRIP_TOP, 240, subghzContentBottom() - STRIP_TOP, TFT_BLACK);
+    redrawFreq();
+    s_headerDrawn = false;
+    s_lastBtnMs = now;
+    return;
+  }
+  if (d) {
+    // Reset: floor, stats, strip
+    s_floor = -100;
+    s_peak = -128;
+    s_hot = false;
+    s_hotStartMs = 0;
+    s_hotTotalMs = 0;
+    s_meanNow = s_meanPrev = -100;
+    s_epoch = 0;
+    s_prevY = -1;
+    tft.fillRect(0, STRIP_TOP, 240, subghzContentBottom() - STRIP_TOP, TFT_BLACK);
+    s_headerDrawn = false;
+    s_lastBtnMs = now;
+    return;
+  }
+  const bool togg = isPhysicalButtonPressed(BTN_RIGHT);
+  if (togg) {
+    s_autoScan = !s_autoScan;
+    setNavLabels();
+    s_lastBtnMs = now;
+    return;
+  }
+}
+
+static void teardown() {
+  ELECHOUSE_cc1101.setSidle();
+}
+
+}  // namespace BugHunter
+
+void BugHunter::Setup() {
+  pauseBackgroundRadioTasks();
+  setTouchButtonInputEnabled(true);
+  reclaimSharedSpiBus();
+#if defined(SD_CS)
+  pinMode(SD_CS, OUTPUT);
+  digitalWrite(SD_CS, HIGH);
+#endif
+#if defined(CC1101_CS)
+  pinMode(CC1101_CS, OUTPUT);
+  digitalWrite(CC1101_CS, HIGH);
+#endif
+
+  ELECHOUSE_cc1101.setSpiPin(CC1101_SCK, CC1101_MISO, CC1101_MOSI, CC1101_CS);
+  ELECHOUSE_cc1101.setGDO(CC1101_GDO0, CC1101_GDO2);
+  ELECHOUSE_cc1101.Init();
+  ELECHOUSE_cc1101.setMHZ(BugHunter::currentMHz());
+  ELECHOUSE_cc1101.SetRx();
+
+  BugHunter::s_freqIdx = 0;
+  BugHunter::s_epoch = 0;
+  BugHunter::s_prevY = -1;
+  BugHunter::s_headerDrawn = false;
+  BugHunter::s_floor = -100;
+  BugHunter::s_hot = false;
+  BugHunter::s_peak = -128;
+  BugHunter::s_meanNow = -100;
+  BugHunter::s_meanPrev = -100;
+  BugHunter::s_autoScan = false;
+  BugHunter::s_lastBtnMs = 0;
+  BugHunter::s_cacheStat[0] = '\0';
+  BugHunter::s_cacheFreq[0] = '\0';
+
+  subghzClearBody(TFT_BLACK);
+  tft.setRotation(TFT_ROTATION);
+  BugHunter::drawChrome();
+  setupTouchscreen();
+  BugHunter::setNavLabels();
+}
+
+void BugHunter::Loop() {
+  if (feature_active && (feature_exit_requested || featureExitButtonPressed())) {
+    BugHunter::teardown();
+    feature_exit_requested = true;
+    return;
+  }
+  BugHunter::handleButtons();
+  maintainTouchNavBar();
+  replayat::runUI();
+  if (!BugHunter::s_headerDrawn) {
+    BugHunter::drawChrome();
+    BugHunter::s_headerDrawn = true;
+  }
+
+  // Auto-scan: cycle presets to find an active carrier.
+  if (BugHunter::s_autoScan && millis() - BugHunter::s_modeChangeMs >= MODE_SCAN_DWELL_MS) {
+    BugHunter::s_modeChangeMs = millis();
+    const bool wasHot = BugHunter::s_hot;
+    const uint16_t n = replayat::freqCount();
+    BugHunter::s_freqIdx = (BugHunter::s_freqIdx + 1) % n;
+    ELECHOUSE_cc1101.setSidle();
+    ELECHOUSE_cc1101.setMHZ(BugHunter::currentMHz());
+    ELECHOUSE_cc1101.SetRx();
+    BugHunter::s_epoch = 0;
+    BugHunter::s_prevY = -1;
+    BugHunter::s_floor = -100;
+    tft.fillRect(0, STRIP_TOP, 240, subghzContentBottom() - STRIP_TOP, TFT_BLACK);
+    BugHunter::redrawFreq();
+    if (wasHot) {
+      // Hot carrier found: stop auto-scanning on it.
+      BugHunter::s_autoScan = false;
+      BugHunter::s_headerDrawn = false;
+      BugHunter::setNavLabels();
+    }
+    return;
+  }
+
+  // Sample + seismograph column.
+  const int8_t dbm = (int8_t)ELECHOUSE_cc1101.getRssi();
+  BugHunter::s_hot = dbm > BugHunter::s_floor + 8;
+  if (BugHunter::s_hot && BugHunter::s_hotStartMs == 0) {
+    BugHunter::s_hotStartMs = millis();
+  }
+  if (!BugHunter::s_hot) {
+    BugHunter::s_hotStartMs = 0;
+  }
+  if (dbm > BugHunter::s_peak) BugHunter::s_peak = dbm;
+
+  BugHunter::drawSeismo(BugHunter::s_epoch, dbm);
+
+  // 1s trend window.
+  static unsigned long lastTrendMs = 0;
+  static float accSum = 0;
+  static int accN = 0;
+  accSum += dbm;
+  accN++;
+  if (millis() - lastTrendMs >= TREND_WINDOW_MS) {
+    BugHunter::s_meanPrev = BugHunter::s_meanNow;
+    BugHunter::s_meanNow = accSum / (accN ? accN : 1);
+    lastTrendMs = millis();
+    accSum = 0;
+    accN = 0;
+    // Floor recovery: drift toward mean slowly.
+    if (BugHunter::s_floor < BugHunter::s_meanNow - 30) {
+      BugHunter::s_floor += 4;
+    }
+  }
+
+  BugHunter::drawRadarBlip(dbm, BugHunter::s_hot);
+  BugHunter::updateStatLine(BugHunter::s_hot, dbm);
+
+  BugHunter::s_epoch++;
+  if (BugHunter::s_epoch >= 240) {
+    BugHunter::s_epoch = 0;
+    BugHunter::s_prevY = -1;
+    tft.fillRect(0, STRIP_TOP, 240, STRIP_H, TFT_BLACK);
+  }
+  if (feature_exit_requested) {
+    BugHunter::teardown();
+  }
+}
+
+void BugHunter::exit() {
+  BugHunter::teardown();
+}

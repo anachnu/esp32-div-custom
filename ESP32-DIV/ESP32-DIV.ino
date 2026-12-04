@@ -120,7 +120,7 @@ const char *nrf_submenu_items[nrf_NUM_SUBMENU_ITEMS] = {
     "MouseJack Inject",
     "Back to Main Menu"};
 
-const int subghz_NUM_SUBMENU_ITEMS = 9;
+const int subghz_NUM_SUBMENU_ITEMS = 10;
 const char *subghz_submenu_items[subghz_NUM_SUBMENU_ITEMS] = {
     "Replay Attack",
     "SubGHz Jammer",
@@ -130,6 +130,7 @@ const char *subghz_submenu_items[subghz_NUM_SUBMENU_ITEMS] = {
     "SubGHz Spectrum",
     "RF Scope (OOK)",
     "NRF24 Multi",
+    "Bug Hunter",
     "Back to Main Menu"};
 
 const int tools_NUM_SUBMENU_ITEMS = 5;
@@ -264,6 +265,7 @@ const unsigned char *subghz_submenu_icons[subghz_NUM_SUBMENU_ITEMS] = {
     bitmap_icon_Wireless_4,
     bitmap_icon_graph_self_loop,
     bitmap_icon_scanner,
+    bitmap_icon_Voice_Id,
     bitmap_icon_go_back
 };
 
@@ -3206,7 +3208,7 @@ void handleSubGHzSubmenuButtons() {
         last_interaction_time = millis();
         delay(200);
 
-        if (current_submenu_index == 8) {
+        if (current_submenu_index == 9) {
             in_sub_menu = false;
             feature_active = false;
             feature_exit_requested = false;
@@ -3486,6 +3488,40 @@ void handleSubGHzSubmenuButtons() {
                 delay(200);
             }
         }
+
+        if (current_submenu_index == 8) {
+            current_submenu_index = 8;
+            in_sub_menu = true;
+            feature_active = true;
+            feature_exit_requested = false;
+            BugHunter::Setup();
+            while (current_submenu_index == 8 && !feature_exit_requested) {
+                current_submenu_index = 8;
+                in_sub_menu = true;
+                BugHunter::Loop();
+                if (featureExitButtonPressed()) {
+                    in_sub_menu = true;
+                    is_main_menu = false;
+                    submenu_initialized = false;
+                    feature_active = false;
+                    feature_exit_requested = false;
+                    displaySubmenu();
+                    delay(200);
+                    while (isButtonPressed(BTN_SELECT)) {
+                    }
+                    break;
+                }
+            }
+            if (feature_exit_requested) {
+                in_sub_menu = true;
+                is_main_menu = false;
+                submenu_initialized = false;
+                feature_active = false;
+                feature_exit_requested = false;
+                displaySubmenu();
+                delay(200);
+            }
+        }
     }
 
     if (!feature_active) {
@@ -3506,7 +3542,7 @@ void handleSubGHzSubmenuButtons() {
                 displaySubmenu();
                 delay(200);
 
-                if (current_submenu_index == 8) {
+                if (current_submenu_index == 9) {
                     in_sub_menu = false;
                     feature_active = false;
                     feature_exit_requested = false;
@@ -3774,7 +3810,39 @@ void handleSubGHzSubmenuButtons() {
                     in_sub_menu = true;
                     feature_active = true;
                     feature_exit_requested = false;
-                    // Back handled by the idx==8 branch above; safety no-op.
+                    BugHunter::Setup();
+                    while (current_submenu_index == 8 && !feature_exit_requested) {
+                        current_submenu_index = 8;
+                        in_sub_menu = true;
+                        BugHunter::Loop();
+                        if (featureExitButtonPressed()) {
+                            in_sub_menu = true;
+                            is_main_menu = false;
+                            submenu_initialized = false;
+                            feature_active = false;
+                            feature_exit_requested = false;
+                            displaySubmenu();
+                            delay(200);
+                            while (isButtonPressed(BTN_SELECT)) {
+                            }
+                            break;
+                        }
+                    }
+                    if (feature_exit_requested) {
+                        in_sub_menu = true;
+                        is_main_menu = false;
+                        submenu_initialized = false;
+                        feature_active = false;
+                        feature_exit_requested = false;
+                        displaySubmenu();
+                        delay(200);
+                    }
+                } else if (current_submenu_index == 9) {
+                    current_submenu_index = 9;
+                    in_sub_menu = true;
+                    feature_active = true;
+                    feature_exit_requested = false;
+                    // "Back to Main Menu" tapped.
                     feature_exit_requested = true;
                     in_sub_menu = false;
                     feature_active = false;

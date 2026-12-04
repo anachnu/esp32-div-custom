@@ -170,6 +170,11 @@ namespace Nrf24Multi {
   void Loop();
   void exit();
 }
+namespace BugHunter {
+  void Setup();
+  void Loop();
+  void exit();
+}
 
 /* ───────────── WiFi namespaces ───────────── */
 namespace PacketMonitor {
