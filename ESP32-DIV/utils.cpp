@@ -1290,26 +1290,31 @@ void displayLogo(uint16_t color, int displayTime) {
       tft.fillTriangle(122, 56, 122, 196, 100, 128, TFT_BLACK);
     }
     if (stage >= 3) {
-      // cassette on the mainsail
-      tft.fillRect(98, 108, 46, 34, 0xFEF6);
-      tft.fillRoundRect(100, 110, 42, 30, 4, TFT_BLACK);
-      tft.fillCircle(110, 122, 6, 0xFEF6);
-      tft.fillCircle(132, 122, 6, 0xFEF6);
-      tft.fillCircle(110, 122, 3, TFT_BLACK);
-      tft.fillCircle(132, 122, 3, TFT_BLACK);
-      for (int d = 104; d <= 136; d += 5) {
-        tft.fillCircle(d, 136, 1, 0xFEF6);
+      // Jolly Roger on the mainsail — white skull + crossbones (no cassette)
+      // crossbones: two crossed bones with round ends
+      for (int t = 0; t <= 13; t++) {
+        tft.fillCircle(106 + 2 * t, 128 + t, 2, 0xFEF6);
+        tft.fillCircle(138 - 2 * t, 128 + t, 2, 0xFEF6);
       }
-      // crossbones under the cassette
-      for (int i = 0; i < 14; i++) {
-        tft.fillCircle(100 + i, 148 + i / 2, 1, 0xFEF6);
-        tft.fillCircle(114 - i, 148 + i / 2, 1, 0xFEF6);
+      tft.fillCircle(106, 128, 4, 0xFEF6);
+      tft.fillCircle(138, 128, 4, 0xFEF6);
+      tft.fillCircle(106, 142, 4, 0xFEF6);
+      tft.fillCircle(138, 142, 4, 0xFEF6);
+      // skull: cranium + jaw
+      tft.fillCircle(122, 110, 13, 0xFEF6);
+      tft.fillRect(112, 118, 21, 11, 0xFEF6);
+      tft.fillRoundRect(110, 116, 25, 15, 3, 0xFEF6);
+      // eye sockets + nose
+      tft.fillCircle(116, 109, 4, TFT_BLACK);
+      tft.fillCircle(128, 109, 4, TFT_BLACK);
+      tft.fillTriangle(122, 113, 118, 118, 126, 118, TFT_BLACK);
+      // teeth gaps
+      for (int g = 114; g <= 128; g += 4) {
+        tft.drawFastVLine(g, 122, 6, TFT_BLACK);
       }
-      // skull head above crossbones
-      tft.fillCircle(121, 150, 7, 0xFEF6);
-      tft.fillCircle(118, 149, 2, TFT_BLACK);
-      tft.fillCircle(124, 149, 2, TFT_BLACK);
-      tft.fillRect(118, 154, 7, 3, TFT_BLACK);
+      // Sentinel mark: keyhole in the forehead
+      tft.fillCircle(122, 100, 2, TFT_BLACK);
+      tft.fillTriangle(120, 101, 124, 101, 122, 105, TFT_BLACK);
     }
     if (stage >= 4) {
       // flags at mast tips
