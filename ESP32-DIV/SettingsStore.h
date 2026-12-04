@@ -23,6 +23,9 @@ struct AppSettings {
   uint16_t touchYMin = TOUCH_Y_MIN;
   uint16_t touchYMax = TOUCH_Y_MAX;
 
+  bool     pinConfigured  = false;   // boot PIN gate (first-run setup)
+  uint32_t pinHash        = 0;       // FNV-1a of the 5 digits
+
 };
 
 struct AccentOption {

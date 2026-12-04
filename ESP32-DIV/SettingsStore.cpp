@@ -106,6 +106,9 @@ bool settingsLoad() {
   s.autoWifiScan    = doc["autoWifiScan"]    | s.autoWifiScan;
   s.autoBleScan     = doc["autoBleScan"]     | s.autoBleScan;
 
+  s.pinConfigured   = doc["pinConfigured"]   | s.pinConfigured;
+  s.pinHash         = doc["pinHash"]         | s.pinHash;
+
   if (s.autoWifiScan != s.autoBleScan) {
     bool en = (s.autoWifiScan || s.autoBleScan);
     s.autoWifiScan = en;
@@ -151,6 +154,9 @@ bool settingsSave() {
 
   doc["autoWifiScan"]    = s.autoWifiScan;
   doc["autoBleScan"]     = s.autoBleScan;
+
+  doc["pinConfigured"]   = s.pinConfigured;
+  doc["pinHash"]         = s.pinHash;
 
   JsonObject t = doc.createNestedObject("touch");
   t["xMin"] = s.touchXMin;

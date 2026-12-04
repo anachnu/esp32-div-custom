@@ -4,6 +4,7 @@
 #include <Wire.h>
 #include "SettingsStore.h"
 #include "Touchscreen.h"
+#include "pingate.h"
 #include "config.h"
 #include "ducky.h"
 #include "icon.h"
@@ -4917,6 +4918,10 @@ void setup() {
   drawStatusBar(currentBatteryVoltage, false);
 
   setupTouchscreen();
+
+  PinGate::pinGateUnlock();   // boot lock: first run sets the PIN
+  displayMenu();
+  drawStatusBar(currentBatteryVoltage, false);
 
   last_interaction_time = millis();
   Serial.println("[boot] ready");
