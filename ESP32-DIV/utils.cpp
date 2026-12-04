@@ -1240,77 +1240,117 @@ void loading(int frameDelay, uint16_t color, int16_t x, int16_t y, int repeats, 
 
 void displayLogo(uint16_t color, int displayTime) {
   const unsigned long t0 = millis();
-  const unsigned long animMs = 2600;
+  const unsigned long animMs = 1600;
   const unsigned long holdMs = (displayTime > 300) ? 900 : 300;
 
-  tft.fillScreen(TFT_BLACK);
-
-  // ── static sky: crescent moon + stars ──
-  tft.fillCircle(198, 40, 15, TFT_SILVER);
-  tft.fillCircle(204, 34, 13, TFT_BLACK);              // crescent bite
-  for (int i = 0; i < 18; i++) {
-    const int sx = (i * 71 + 13) % 236;
-    const int sy = (i * 43 + 7) % 130;
-    if (sx > 170 && sy < 70) { continue; }  // keep clear of the moon
-    tft.drawPixel(sx, 20 + sy, (i % 3) ? TFT_SILVER : 0x39E7);
-  }
-
-  const int seaY = 208;
-  int frame = 0;
-  while (millis() - t0 < animMs) {
-    frame++;
-    const int sway = (frame % 8 < 4) ? 1 : -1;         // gentle rock
-    const int wavePhase = frame * 3;
-
-    // ── sea ──
-    tft.fillRect(0, seaY, 240, 320 - seaY, 0x0106);    // deep navy
-    for (int w = 0; w < 5; w++) {
-      const int wy = seaY + 6 + w * 20;
-      tft.drawFastHLine(0, wy, 240, 0x0225);
-      for (int x = (wavePhase + w * 11) % 24; x < 240; x += 24) {
-        tft.drawPixel(x, wy - 1, 0x63FF);
-      }
+  // ── PirateBay-style: black galleon silhouette on parchment ──
+  auto drawScene = [&](int stage) {         // stage 0..4 progressive build
+    tft.fillScreen(0xFEF6);                 // parchment white
+    // sea band with wave curls
+    tft.fillRect(0, 232, 240, 22, TFT_BLACK);
+    for (int x = 0; x < 240; x += 16) {
+      tft.fillCircle(x + 8, 232, 5, 0xFEF6);
+      tft.fillCircle(x + 8, 232, 2, TFT_BLACK);
     }
+    tft.fillCircle(216, 246, 8, TFT_BLACK); // curl at right
+    tft.fillCircle(216, 246, 3, 0xFEF6);
 
-    // ── ship silhouette (rocking) ──
-    const int oy = sway;
-    const int hx = 70;
-    // hull
-    tft.fillTriangle(hx + 10, 182 + oy, hx + 92, 182 + oy, hx + 78, 200 + oy, 0x7A3B0B);
-    tft.fillTriangle(hx + 10, 182 + oy, hx + 78, 200 + oy, hx + 20, 200 + oy, 0x7A3B0B);
-    tft.drawRect(hx + 8, 180 + oy, 86, 4, 0xB5651D);
-    // masts
-    tft.drawFastVLine(hx + 30, 130 + oy, 52 + oy / 2, 0x8B5A2B);
-    tft.drawFastVLine(hx + 62, 138 + oy, 44 + oy / 2, 0x8B5A2B);
-    // sails (cream)
-    tft.fillTriangle(hx + 30, 132 + oy, hx + 56, 140 + oy, hx + 30, 168 + oy, 0xE8D9A0);
-    tft.fillRect(hx + 63, 140 + oy, 14, 26, 0xE8D9A0);
-    // jolly roger on the main mast, waving ±1 px per frame
-    const int fx = hx + 23 + (frame % 6 < 3 ? 1 : 0);
-    const int fy = 124 + oy;
-    tft.fillRect(fx, fy, 16, 10, TFT_BLACK);
-    tft.drawFastHLine(fx, fy + 10, 16, TFT_BLACK);
-    // skull: head + eyes + crossbones hint
-    tft.fillCircle(fx + 8, fy + 4, 3, TFT_WHITE);
-    tft.fillCircle(fx + 6, fy + 4, 1, TFT_BLACK);
-    tft.fillCircle(fx + 10, fy + 4, 1, TFT_BLACK);
-    tft.drawFastHLine(fx + 4, fy + 8, 8, TFT_WHITE);
-    // hull flag pennant
-    tft.fillTriangle(hx + 94, 181 + oy, hx + 104, 184 + oy, hx + 94, 187 + oy, 0xE02020);
+    if (stage >= 1) {
+      // hull: broad crescent
+      tft.fillTriangle(36, 214, 204, 214, 188, 236, TFT_BLACK);
+      tft.fillTriangle(36, 214, 188, 236, 60, 236, TFT_BLACK);
+      tft.fillRect(44, 200, 152, 18, TFT_BLACK);
+      tft.fillTriangle(30, 206, 44, 200, 44, 214, TFT_BLACK);
+      tft.fillTriangle(196, 206, 204, 214, 196, 214, TFT_BLACK);
+      // gunports
+      for (int gx = 60; gx <= 180; gx += 24) {
+        tft.fillRect(gx, 206, 6, 6, 0xFEF6);
+      }
+      // bowsprit
+      tft.drawFastHLine(28, 196, 26, TFT_BLACK);
+      tft.drawFastHLine(28, 197, 26, TFT_BLACK);
+    }
+    if (stage >= 2) {
+      // masts
+      tft.fillRect(74, 70, 4, 132, TFT_BLACK);
+      tft.fillRect(118, 52, 4, 150, TFT_BLACK);
+      tft.fillRect(160, 66, 4, 136, TFT_BLACK);
+      // three billowing sails (two triangles each for curve feel)
+      tft.fillTriangle(78, 78, 44, 132, 78, 176, TFT_BLACK);
+      tft.fillTriangle(78, 78, 78, 160, 52, 132, TFT_BLACK);
+      tft.fillTriangle(162, 82, 196, 128, 162, 172, TFT_BLACK);
+      tft.fillTriangle(162, 82, 162, 162, 190, 130, TFT_BLACK);
+      // tattered bottom cuts
+      tft.fillTriangle(52, 168, 64, 168, 58, 176, 0xFEF6);
+      tft.fillTriangle(186, 148, 196, 148, 192, 156, 0xFEF6);
+      // fore sail
+      tft.fillTriangle(122, 60, 122, 150, 96, 140, TFT_BLACK);
+      // mainmast sail (the big one) — drawn black with skull later
+      tft.fillTriangle(122, 56, 172, 130, 122, 196, TFT_BLACK);
+      tft.fillTriangle(122, 56, 122, 196, 100, 128, TFT_BLACK);
+    }
+    if (stage >= 3) {
+      // cassette on the mainsail
+      tft.fillRect(98, 108, 46, 34, 0xFEF6);
+      tft.fillRoundRect(100, 110, 42, 30, 4, TFT_BLACK);
+      tft.fillCircle(110, 122, 6, 0xFEF6);
+      tft.fillCircle(132, 122, 6, 0xFEF6);
+      tft.fillCircle(110, 122, 3, TFT_BLACK);
+      tft.fillCircle(132, 122, 3, TFT_BLACK);
+      for (int d = 104; d <= 136; d += 5) {
+        tft.fillCircle(d, 136, 1, 0xFEF6);
+      }
+      // crossbones under the cassette
+      for (int i = 0; i < 14; i++) {
+        tft.fillCircle(100 + i, 148 + i / 2, 1, 0xFEF6);
+        tft.fillCircle(114 - i, 148 + i / 2, 1, 0xFEF6);
+      }
+      // skull head above crossbones
+      tft.fillCircle(121, 150, 7, 0xFEF6);
+      tft.fillCircle(118, 149, 2, TFT_BLACK);
+      tft.fillCircle(124, 149, 2, TFT_BLACK);
+      tft.fillRect(118, 154, 7, 3, TFT_BLACK);
+    }
+    if (stage >= 4) {
+      // flags at mast tips
+      tft.fillTriangle(118, 52, 96, 58, 118, 64, TFT_BLACK);
+      tft.fillTriangle(74, 70, 52, 76, 74, 82, TFT_BLACK);
+      tft.fillTriangle(164, 66, 186, 72, 164, 78, TFT_BLACK);
+      tft.fillTriangle(118, 52, 140, 58, 118, 64, TFT_BLACK);
+    }
+    if (stage >= 5) {
+      // title
+      tft.setTextSize(3);
+      tft.setTextColor(TFT_BLACK);
+      tft.setCursor(6, 276);
+      tft.print("SENTINEL");
+      tft.setTextSize(1);
+      tft.setTextColor(0x4208, 0xFEF6);
+      tft.setCursor(38, 300);
+      tft.print("the silent fleet");
+    }
+  };
 
-    delay(70);
+  int stage = 0;
+  while (stage <= 5 && millis() - t0 < animMs) {
+    drawScene(stage);
+    stage++;
+    delay(160);
   }
 
-  // ── title hold: SENTINEL ──
-  tft.setTextSize(3);
-  tft.setTextColor(0xFDA0, TFT_BLACK);                 // treasure gold
-  tft.setCursor(6, 236);
-  tft.print("SENTINEL");
-  tft.setTextSize(1);
-  tft.setTextColor(UI_DIM_TEXT, TFT_BLACK);
-  tft.setCursor(38, 264);
-  tft.print("pirate rig - base ESP32-DIV v1.7.2");
-  delay(holdMs + 200);
+  // flag flap + gentle bob on hold
+  const unsigned long endHold = t0 + animMs + holdMs;
+  int flap = 0;
+  while (millis() < endHold) {
+    flap++;
+    const int skew = (flap % 10 < 5) ? 2 : -2;
+    tft.fillRect(96, 50, 52, 16, 0xFEF6);
+    tft.fillTriangle(118, 52, 96 + skew, 58, 118, 64, TFT_BLACK);
+    tft.fillTriangle(74, 70, 52 - skew, 76, 74, 82, TFT_BLACK);
+    tft.fillTriangle(164, 66, 186 - skew, 72, 164, 78, TFT_BLACK);
+    tft.fillTriangle(118, 52, 140 - skew, 58, 118, 64, TFT_BLACK);
+    delay(140);
+  }
 
   Serial.println("==================================");
   Serial.println("== SENTINEL ==");

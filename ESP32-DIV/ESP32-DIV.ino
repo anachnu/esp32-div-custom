@@ -4868,11 +4868,8 @@ void setup() {
 
   applyThemeToPalette(settings().theme);
 
-  tft.fillScreen(TFT_BLACK);
+  tft.fillScreen(0xFEF6);
 
-  loading(100, UI_ICON, 0, 0, 2, true);
-
-  tft.fillScreen(TFT_BLACK);
   displayLogo(TFT_WHITE, 500);
 
   initSDCard();
