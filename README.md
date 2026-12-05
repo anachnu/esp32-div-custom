@@ -1,8 +1,13 @@
-# ESP32-DIV Custom V2
+<p align="center">
+  <img src="sentinel-logo.png" width="240" alt="Sentinel">
+</p>
 
-Custom firmware for the **ESP32-DIV V2** handheld multi-band wireless toolkit
-(ESP32-S3 + 2.8" TFT + 3× NRF24L01 + CC1101 shield), based on
-[cifertech/ESP32-DIV](https://github.com/cifertech/ESP32-DIV) **v1.7.2** (MIT).
+<h1 align="center">🏴‍☠️ SENTINEL</h1>
+
+<p align="center">Custom firmware for the <strong>ESP32-DIV V2</strong> handheld
+multi-band wireless toolkit (ESP32-S3 + 2.8" TFT + 3× NRF24L01 + CC1101 shield),
+based on <a href="https://github.com/cifertech/ESP32-DIV">cifertech/ESP32-DIV</a>
+<b>v1.7.2</b> (MIT). Boot logo: the black galleon — jolly roger, no cassette.</p>
 
 *Original documentation: [README-UPSTREAM.md](README-UPSTREAM.md)*
 
@@ -16,6 +21,9 @@ Custom firmware for the **ESP32-DIV V2** handheld multi-band wireless toolkit
 | **NRF24 Multi** | Sub-GHz | Three NRF24L01 modules scanning the 2.4 GHz band **in parallel** by carrier-detect (RPD register), one third of the band per module. Per-module RX/TX-only probe at startup. |
 | **Bug Hunter** | Sub-GHz | RF carrier locator for continuous emitters (classic 315/433/868 MHz "spy bugs"): RSSI **seismograph strip**, radar rings with blip by carrier strength, **trend arrows** (▲ approaching / ▼ leaving), on-target timer, and an **Auto** mode that cycles all RF presets until a carrier locks. Controls: **Freq−/Freq+** presets, **Reset** re-baselines the noise floor. |
 | **Battery gauge fix** | status bar | Stock v1.7.2 reads `BATTERY_ADC_PIN -1` on V2 → indicator is hard-wired to 0%. This build reads GPIO2 (100k/100k divider from VBAT, per the v2 Main Schematic). |
+| **Sentinel boot identity** | boot | Galleon splash (bitmap, staged ink-in, gold keyhole glint) + `SENTINEL / the silent fleet` title. The cifertech skull loading loop is gone from boot. |
+| **Boot PIN lock** | every boot | 5-digit PIN, configured on first run, stored as an FNV-1a hash in `/config/settings.json`. 3 wrong tries → 30 s lockout. Input: hardware buttons (cursor + SELECT); touch supported. |
+| **Change PIN** | Tools → Change PIN | Verify the current PIN, then create + confirm a new one; 30 s lockout after 3 false verifications. |
 
 **Menu locations (v1.7.2-style UI):**
 
