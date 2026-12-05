@@ -115,4 +115,4 @@ Same as stock ESP32-DIV v2 — no wiring changes required. Radio shield pin map
 
 ## License
 
-MIT (upstream CiferTech) — see [LICENSE](LICENSE).
+MIT (upstream Anachnu) — see [LICENSE](LICENSE).
