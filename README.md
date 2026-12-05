@@ -7,7 +7,7 @@
 <p align="center">Custom firmware for the <strong>ESP32-DIV V2</strong> handheld
 multi-band wireless toolkit (ESP32-S3 + 2.8" TFT + 3× NRF24L01 + CC1101 shield),
 based on <a href="https://github.com/cifertech/ESP32-DIV">cifertech/ESP32-DIV</a>
-<b>v1.7.2</b> (MIT). Boot logo: the black galleon — jolly roger, no cassette.</p>
+<b>v1.7.2</b> (MIT). Boot logo: the black galleon — jolly roger.</p>
 
 *Original documentation: [README-UPSTREAM.md](README-UPSTREAM.md)*
 
