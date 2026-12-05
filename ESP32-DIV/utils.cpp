@@ -1318,7 +1318,7 @@ void displayLogo(uint16_t color, int displayTime) {
 
   Serial.println("==================================");
   Serial.println("== SENTINEL ==");
-  Serial.print("Base:         ESP32-DIV v1.7.2 (CiferTech, MIT)\n");
+  Serial.print("Base:         ESP32-DIV v1.7.2 (MIT)\n");
   Serial.print("Version:      "); Serial.println(ESP32DIV_VERSION);
   Serial.println("==================================");
 }

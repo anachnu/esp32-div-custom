@@ -4606,7 +4606,7 @@ void handleAboutPage() {
   tft.setTextFont(1);
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
   tft.setCursor(16, 60);
-  tft.print("based on ESP32-DIV by CiferTech - ");
+  tft.print("SENTINEL - ");
   tft.print(ESP32DIV_VERSION);
 
   tft.drawFastHLine(12, 78, 216, UI_LINE);
@@ -4637,7 +4637,7 @@ void handleAboutPage() {
   tft.print("License");
   tft.setTextColor(UI_TEXT, UI_BG);
   tft.setCursor(xValue, y);
-  tft.print("MIT - upstream CiferTech");
+  tft.print("MIT");
   y += step;
 
   tft.setTextColor(UI_DIM_TEXT, UI_BG);
