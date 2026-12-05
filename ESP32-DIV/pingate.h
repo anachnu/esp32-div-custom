@@ -13,6 +13,9 @@
 
 namespace PinGate {
 
+static int s_gatePhase = 0;    // change-PIN state: 0 = verify current, 1 = set new
+static int s_gateFails = 0;
+
 constexpr int PIN_LEN = 5;
 // shortcut: FNV-1a of digits, not a stretch-hashed secret — upgrade to
 // PBKDF-ish if the device ever protects money or personal data.
@@ -94,6 +97,10 @@ inline void collectDigits(char* out) {
     for (int i = 0; i < 12; i++) {
       FeatureUI::drawButton(p.btns[i], i == cursor);
     }
+    // un-missable cursor frame
+    const FeatureUI::Button& c = p.btns[cursor];
+    tft.drawRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2, UI_ICON);
+    tft.drawRect(c.x - 2, c.y - 2, c.w + 4, c.h + 4, UI_ICON);
   };
   drawPad();
 
@@ -131,7 +138,6 @@ inline void collectDigits(char* out) {
     if (readTouchXY(x, y)) {
       const int idx = FeatureUI::hit(p.btns, 12, x, y);
       if (idx >= 0) {
-        Serial.printf("[PAD] touch x=%d y=%d\n", x, y);
         if (!applyKey(idx)) {
           drawPad();
           break;
@@ -221,6 +227,37 @@ inline void pinGateUnlock() {
   } else {
     unlockLoop();
   }
+}
+
+// "Change PIN" tool (Tools menu): verify the current PIN, then run the
+// create+confirm flow as usual. 3 false verifications = 30 s lockout + exit.
+inline void changeSetup() {
+  s_gatePhase = 0;
+  s_gateFails = 0;
+  drawScreen("Verify current PIN", 0, false);
+}
+
+inline void changeLoop() {
+  static char cur[PIN_LEN + 1];
+  if (s_gatePhase == 0) {
+    collectDigits(cur);
+    if (hashPin(cur) == settings().pinHash) {
+      s_gatePhase = 1;
+    } else {
+      s_gateFails++;
+      drawScreen("Wrong PIN", 0, false);
+      delay(1200);
+      if (s_gateFails >= 3) {
+        lockout(30);
+        feature_exit_requested = true;
+        return;
+      }
+      drawScreen("Verify current PIN", 0, false);
+      return;
+    }
+  }
+  createPin();                       // loops internally until confirmed + saved
+  feature_exit_requested = true;     // hand control back to the Tools menu
 }
 
 }  // namespace PinGate

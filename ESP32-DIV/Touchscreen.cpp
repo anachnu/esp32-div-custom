@@ -56,7 +56,6 @@ static bool readSharedTouchSample(int16_t& x, int16_t& y, int16_t& z, uint16_t z
   uint16_t rawY = 0;
   tft.getTouchRaw(&rawX, &rawY);
   applyTouchRotation((int16_t)rawX, (int16_t)rawY, x, y);
-  Serial.printf("[RAW] z=%d rx=%d ry=%d rot-> x=%d y=%d\n", (int)z, (int)rawX, (int)rawY, (int)x, (int)y);
   return true;
 }
 #endif
