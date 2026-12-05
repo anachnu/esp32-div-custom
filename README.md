@@ -11,6 +11,16 @@ based on <a href="https://github.com/cifertech/ESP32-DIV">cifertech/ESP32-DIV</a
 
 *Original documentation: [README-UPSTREAM.md](README-UPSTREAM.md)*
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Boot PIN keypad](docs/pin-entry.jpg) | ![Main menu](docs/main-menu.jpg) |
+| ![WiFi menu](docs/wifi-menu.jpg) | ![Bluetooth menu](docs/bluetooth-menu.jpg) |
+| ![SubGHz menu](docs/subghz-menu.jpg) | ![2.4GHz menu](docs/rf24-menu.jpg) |
+| ![More menu](docs/more-menu.jpg) | ![Tools menu with Change PIN](docs/tools-menu.jpg) |
+
+
 ## Features added on top of v1.7.2
 
 | Feature | Menu path | What it does |
