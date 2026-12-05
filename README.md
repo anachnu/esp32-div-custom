@@ -11,6 +11,17 @@ built on the upstream <a href="https://github.com/cifertech/ESP32-DIV">ESP32-DIV
 
 *Original documentation: [README-UPSTREAM.md](README-UPSTREAM.md)*
 
+## The device
+
+5 antenna ports (3× NRF24L01 + CC1101 shield), 2.8" touch TFT, PCF8574 side
+buttons, IP5306 PMIC on a 103450 3.7 V 2000 mAh Li-Po pack, dual USB-C.
+
+| | |
+|---|---|
+| ![Front](docs/hardware/front.jpg) | ![Back](docs/hardware/back.jpg) |
+| ![Side 1](docs/hardware/side-1.jpg) | ![Battery pack](docs/hardware/battery.jpg) |
+| ![Side 2](docs/hardware/side-2.jpg) | |
+
 ## Screenshots
 
 | | |
