@@ -34,17 +34,15 @@ inline void layoutPad(Pad& p) {
   const int w = 62, h = 34, gx = 11, gy = 7;
   const int x0 = (240 - 3 * w - 2 * gx) / 2;
   const int y0 = 78;
-  const char keyOrder[12] = {'1','2','3','4','5','6','7','8','9','<','0','O'};
+  static const char* kLabels[12] = {"1","2","3","4","5","6","7","8","9","DEL","0","OK"};
   for (int r = 0; r < 4; r++) {
     for (int c = 0; c < 3; c++) {
       const int idx = r * 3 + c;
-      p.keys[idx] = keyOrder[idx];
+      p.keys[idx] = (idx == 9) ? '<' : (idx == 11) ? 'O' : kLabels[idx][0];
       p.btns[idx] = {x0 + c * (w + gx), y0 + r * (h + gy), w, h,
-                     nullptr, FeatureUI::ButtonStyle::Secondary, false};
+                     kLabels[idx], FeatureUI::ButtonStyle::Secondary, false};
     }
   }
-  p.btns[9].label  = "DEL";
-  p.btns[11].label = "OK";
   p.btns[11].style = FeatureUI::ButtonStyle::Primary;
 }
 
