@@ -45,7 +45,8 @@ static bool readSharedTouchSample(int16_t& x, int16_t& y, int16_t& z, uint16_t z
 
   tft.endWrite();
   z = (int16_t)tft.getTouchRawZ();
-  if (z < (int16_t)zThresh) {
+  // measured on V2 panel: idle ~5-30, firm press ~90 -> lib default 200 never fires
+  if (z < (int16_t)((zThresh > 60) ? 60 : zThresh)) {
     x = 0;
     y = 0;
     return false;
@@ -55,6 +56,7 @@ static bool readSharedTouchSample(int16_t& x, int16_t& y, int16_t& z, uint16_t z
   uint16_t rawY = 0;
   tft.getTouchRaw(&rawX, &rawY);
   applyTouchRotation((int16_t)rawX, (int16_t)rawY, x, y);
+  Serial.printf("[RAW] z=%d rx=%d ry=%d rot-> x=%d y=%d\n", (int)z, (int)rawX, (int)rawY, (int)x, (int)y);
   return true;
 }
 #endif

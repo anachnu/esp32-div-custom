@@ -69,52 +69,82 @@ inline void drawScreen(const char* title, int dots, bool confirmPhase) {
   drawDots(dots, confirmPhase);
 }
 
-// collect exactly 5 digits (or DEL). Returns false when pad hit nothing new.
+// collect exactly 5 digits via PCF8574 hardware buttons (cursor + SELECT),
+// touch accepted opportunistically while its calibration is being resolved.
 inline void collectDigits(char* out) {
   Pad p;
   layoutPad(p);
-  for (auto& b : p.btns) {
-    FeatureUI::drawButton(b, false);
-  }
+  int cursor = 4;                       // start on '5'
   int n = 0;
-  while (true) {
-    int x, y;
-    if (!readTouchXY(x, y)) {
-      delay(20);
-      continue;
-    }
-    const int idx = FeatureUI::hit(p.btns, 12, x, y);
-    if (idx < 0) {
-      delay(20);
-      continue;
-    }
+
+  auto applyKey = [&](int idx) -> bool {   // returns false when the entry completes
     if (p.keys[idx] == '<') {
-      if (n > 0) {
-        n--;
-        drawDots(n, false);
-      }
+      if (n > 0) n--;
     } else if (n < PIN_LEN && p.keys[idx] != 'O') {
-      out[n] = p.keys[idx];
-      n++;
-      drawDots(n, false);
-      FeatureUI::drawButton(p.btns[idx], true);
-      delay(120);
-      FeatureUI::drawButton(p.btns[idx], false);
+      out[n++] = p.keys[idx];
     } else if (p.keys[idx] == 'O' && n == PIN_LEN) {
-      drawDots(n, false);
-      FeatureUI::drawButton(p.btns[idx], true);
-      delay(120);
-      break;
+      return false;                      // explicit OK
     }
-    // wait for release so one tap = one digit
-    int rx, ry;
-    while (readTouchXY(rx, ry)) {
-      delay(10);
+    drawDots(n, false);
+    out[PIN_LEN] = '\0';
+    return n < PIN_LEN;                  // auto-submit at 5 digits
+  };
+
+  auto drawPad = [&]() {
+    for (int i = 0; i < 12; i++) {
+      FeatureUI::drawButton(p.btns[i], i == cursor);
     }
-    if (n == PIN_LEN) {
-      delay(150);
-      break;
+  };
+  drawPad();
+
+  while (true) {
+    bool moved = false;
+    if (isButtonPressedEdge(BTN_LEFT)) {
+      cursor = (cursor % 3 == 0) ? cursor + 2 : cursor - 1;
+      moved = true;
     }
+    if (isButtonPressedEdge(BTN_RIGHT)) {
+      cursor = (cursor % 3 == 2) ? cursor - 2 : cursor + 1;
+      moved = true;
+    }
+    if (isButtonPressedEdge(BTN_UP)) {
+      cursor = (cursor < 3) ? cursor + 9 : cursor - 3;
+      moved = true;
+    }
+    if (isButtonPressedEdge(BTN_DOWN)) {
+      cursor = (cursor >= 9) ? cursor - 9 : cursor + 3;
+      moved = true;
+    }
+    if (moved) {
+      drawPad();
+      delay(80);                         // simple key-repeat guard
+    }
+    if (isButtonPressedEdge(BTN_SELECT)) {
+      if (!applyKey(cursor)) {
+        drawPad();
+        break;
+      }
+      drawPad();
+    }
+
+    int x, y;
+    if (readTouchXY(x, y)) {
+      const int idx = FeatureUI::hit(p.btns, 12, x, y);
+      if (idx >= 0) {
+        Serial.printf("[PAD] touch x=%d y=%d\n", x, y);
+        if (!applyKey(idx)) {
+          drawPad();
+          break;
+        }
+        int rx, ry;
+        while (readTouchXY(rx, ry)) {
+          delay(10);
+        }
+        drawPad();
+        delay(80);
+      }
+    }
+    delay(25);
   }
   out[PIN_LEN] = '\0';
 }
@@ -148,9 +178,13 @@ inline void createPin() {
       break;
     }
     drawScreen("PIN mismatch - tap to retry", 0, false);
-    int rx, ry;
-    while (!readTouchXY(rx, ry)) {
-      delay(20);
+    while (true) {
+      int rx, ry;
+      if (readTouchXY(rx, ry)) break;
+      if (isButtonPressedEdge(BTN_SELECT) || isButtonPressedEdge(BTN_UP) ||
+          isButtonPressedEdge(BTN_DOWN) || isButtonPressedEdge(BTN_LEFT) ||
+          isButtonPressedEdge(BTN_RIGHT)) break;
+      delay(25);
     }
   }
   auto& s = settings();

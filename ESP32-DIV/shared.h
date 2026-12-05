@@ -251,7 +251,11 @@ static const uint8_t OBF_WB[]   = {75, 97, 110, 109, 122, 92, 109, 107, 96, 38, 
 
 #ifndef TOUCH_SHARES_TFT_SPI
 /* CYD uses a dedicated VSPI touch bus (T_CLK/T_DIN/T_OUT on 25/32/39); TFT stays on HSPI. */
+#if defined(BOARD_CYD) || defined(BOARD_ESP32_DIV_V1)
 #define TOUCH_SHARES_TFT_SPI 0
+#else
+#define TOUCH_SHARES_TFT_SPI 1   /* V2 (S3): XPT2046 hangs off the TFT bus */
+#endif
 #endif
 
 #if defined(BOARD_CYD)
