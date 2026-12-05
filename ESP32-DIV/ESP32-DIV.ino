@@ -4918,6 +4918,7 @@ void setup() {
   // Keep boot lightweight on ESP32 — status bar updates from loop() instead.
 #endif
 
+  // ── BATT-DIAG (temporary) removed: IP5306 gauge is in utils.cpp now ──
   menu_initialized = false;
   currentBatteryVoltage = readBatteryVoltage();
   displayMenu();

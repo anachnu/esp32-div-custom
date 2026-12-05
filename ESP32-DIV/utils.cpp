@@ -1,5 +1,7 @@
 #include <SD.h>
 #include <SPI.h>
+#include <WiFi.h>
+#include <Wire.h>
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -473,6 +475,23 @@ void requestStatusBarRedraw() {
 const float R1 = 100000.0;
 const float R2 = 100000.0;
 
+// IP5306 I2C gauge (addr 0x75, reg 0x78): LED lamps top nibble.
+// 100 = full, then 75/50/25 as lamps step; -1 = PMIC unreachable.
+static int ip5306BatteryPct() {
+  Wire.beginTransmission(0x75);
+  Wire.write(0x78);
+  if (Wire.endTransmission(false) != 0) return -1;
+  if (Wire.requestFrom((uint8_t)0x75, (uint8_t)1) != 1) return -1;
+  const uint8_t r = Wire.read();
+  switch (r >> 4) {
+    case 0x0: return 100;
+    case 0x8: return 75;
+    case 0xC: return 50;
+    case 0xE: return 25;
+    default:  return 0;
+  }
+}
+
 float readBatteryVoltage()
 {
   static bool adcInitialized = false;
@@ -707,10 +726,21 @@ static void statusBarTask(void* ) {
 
   for (;;) {
     updateSdCardStatus();
-    const float v = readBatteryVoltage();
-    currentBatteryVoltage = v;
 
-    const int pct = constrain(::map((int)(v * 100.f), 300, 420, 0, 100), 0, 100);
+    // IP5306 digital gauge first (ADC2 on GPIO2 is arbitrated away by WiFi);
+    // ADC fallback only when the PMIC is unreachable.
+    int pct = ip5306BatteryPct();
+    if (pct < 0) {
+      const float v = readBatteryVoltage();
+      currentBatteryVoltage = v;
+      pct = constrain(::map((int)(v * 100.f), 300, 420, 0, 100), 0, 100);
+    } else if (pct == 0) {
+      // IP5306 reports 0% while charging to full — leave the 0% bar as-is.
+      currentBatteryVoltage = 0.0f;
+    } else {
+      currentBatteryVoltage = 3.0f + (4.2f - 3.0f) * pct / 100.0f;
+    }
+
     const int wifi  = WifiScan::getLastCount();
     const int ble   = BleScan::getLastCount();
     const int wifiH = wifi / 2;
@@ -757,7 +787,7 @@ void startStatusBarTask() {
   xTaskCreatePinnedToCore(
     statusBarTask,
     "statusBar",
-    2048,
+    4096,
     nullptr,
     1,
     &statusBarTaskHandle,
